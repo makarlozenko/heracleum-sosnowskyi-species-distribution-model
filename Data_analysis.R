@@ -44,7 +44,6 @@ distances <- c('distance_road_m','distance_waterway_m','distance_settlement_m')
 start('distances',3.0)
 par(mfrow=c(3,1),mar=c(2.1,5.4,1.3,.5),mgp=c(1.4,.4,0),tcl=-.15,cex.axis=.85)
 for (i in 1:3) {
-  # Same pseudo-log transform as scales::pseudo_log_trans(sigma=50).
   x <- asinh(d[[distances[i]]]/100)
   boxplot(x~group,horizontal=TRUE,col=colors,outline=TRUE,pch=16,cex=.18,xaxt='n',yaxt='n',main=c('Distance to road','Distance to waterway','Distance to settlement')[i],cex.main=.9,xlab='',ylab='',bty='n')
   ticks <- c(0,50,100,250,500,1000,2500,5000,10000)
@@ -100,7 +99,7 @@ axis(2,at=y,labels=labels,tick=FALSE,cex.axis=.85)
 text(smd,y,labels=sprintf('%+.2f',smd),pos=ifelse(smd<0,2,4),offset=.55,cex=.75,col='#333333')
 finish('Standardised mean differences')
 
-# Monthly climate differences (the original Overleaf heatmap)
+# Monthly climate differences
 monthly <- grep("^(tavg|tmin|tmax|prec)_[0-9]{2}$", names(d), value = TRUE)
 effect_table <- do.call(rbind, lapply(monthly, function(variable) {
   x0 <- d[d$y == 0, variable]
