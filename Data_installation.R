@@ -4,8 +4,13 @@ dir.create("data", showWarnings = FALSE)
 data_file <- function(f) file.path("data", f)
 
 download <- function(url, file) {
+  if (file.exists(data_file(file))) {
+    message("Already exists: ", file)
+    return(invisible())
+  }
   message("Downloading ", file)
-  curl::curl_download(url, data_file(file))
+  curl::curl_download(url, data_file(file),
+                      handle = curl::new_handle(connecttimeout = 120, timeout = 1800))
 }
 
 download("https://geodata.ucdavis.edu/gadm/gadm4.1/json/gadm41_LTU_0.json", "gadm41_LTU_0.json")
@@ -31,6 +36,11 @@ zip_sources <- list(
 )
 
 for (zip in names(zip_sources)) {
+  file_pattern <- sub(".*/", "", zip_sources[[zip]]$extract)
+  if (length(list.files("data", pattern = file_pattern, ignore.case = TRUE)) > 0) {
+    message("Already extracted: ", zip)
+    next
+  } 
   download(zip_sources[[zip]]$url, zip)
   members <- unzip(data_file(zip), list = TRUE)$Name
   members <- members[grepl(zip_sources[[zip]]$extract, members, ignore.case = TRUE)]

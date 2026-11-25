@@ -14,6 +14,9 @@ background_buffer_m <- 1000 #background cells must be farther than this from any
 
 data_file <- function(f) file.path("data", f)
 write_processed <- function(x, f) {
+  #Round decimals only when saving, removing float noise such as -0.400000005960464
+  decimals <- vapply(x, is.double, logical(1))
+  x[decimals] <- lapply(x[decimals], round, digits = 4)
   write.csv(x, file.path("data", "processed", f), row.names = FALSE, fileEncoding = "UTF-8", na = "")
 }
 

@@ -8,5 +8,7 @@ Rplots.pdf
 !/data/processed/
 /data/processed/*
 !/data/processed/model_table.csv
+!/data/processed/predictor_columns.txt
 /maps/
 /plots/data_analysis/
+.DS_Store
