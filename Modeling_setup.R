@@ -13,7 +13,7 @@ correlations <- round(cor(data[predictors], method = "spearman"), 2)
 correlations
 
 # Remove one variable from each highly correlated pair  (> 0.8, following Koldasbayeva et al. 2022 and Valavi et al. 2022)
-selected_features <- setdiff(predictors, c("elevation_m", "lc_fraction_agriculture"))
+selected_features <- setdiff(predictors, c("elevation_m", "lc_fraction_forest_seminatural"))
 selected_features
 
 set.seed(42)
