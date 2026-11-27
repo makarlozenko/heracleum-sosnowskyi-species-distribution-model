@@ -1,6 +1,7 @@
 .Rproj.user/
 .Rhistory
 .RData
+.RDataTmp*
 .Ruserdata
 Rplots.pdf
 
@@ -11,4 +12,5 @@ Rplots.pdf
 !/data/processed/predictor_columns.txt
 /maps/
 /plots/data_analysis/
+/plot/
 .DS_Store
