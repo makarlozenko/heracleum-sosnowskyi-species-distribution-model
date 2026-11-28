@@ -1,0 +1,46 @@
+\section{Data}
+\label{sec:data}
+To study where \textit{Heracleum sosnowskyi} occurs in Lithuania, we combined plant records with information about the surrounding environment. A grid of $1\times1$ km cells allowed us to bring these sources together in one table.
+
+Occurrence polygons came from VSTT's \href{https://data.gov.lt/datasets/4732/}{INVA} database. We selected the species, retained records indicating its presence, removed unreadable shapes and repaired other shapes where needed. The cleaned layer contains 4,753 presence polygons. We also cleaned 180 GBIF records for a possible later check, but did not use them to label the modelling cells. Figure~\ref{fig:occurrences} shows the recorded locations, with many reports in eastern and southern Lithuania.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.76\linewidth]{figures/01_occurrences.png}
+\caption{Recorded locations: INVA polygon representatives (orange) and GBIF records (blue triangles).}
+\label{fig:occurrences}
+\end{figure}
+
+Climate came from \href{https://www.worldclim.org/data/worldclim21.html}{WorldClim 2.1} (1970--2000 averages, 30 arc-seconds), elevation from UC Davis geodata, land cover from \href{https://data.gov.lt/datasets/3790/}{CORINE 2018}, and roads, waterways and settlements from OpenStreetMap through \href{https://download.geofabrik.de/europe/lithuania.html}{Geofabrik}. GADM 4.1 supplied the country boundary. These sources describe different periods and were not matched to each observation date.
+
+We used LKS-94 coordinates (EPSG:3346) and retained 65,014 cells with centres inside Lithuania. A cell was labelled presence if any presence polygon touched it. We extracted climate, elevation and the CORINE class at cell centres, calculated the cell shares of five land cover groups, and measured distances to roads, waterways and settlements. The 64 possible predictors include six bioclimatic measures, elevation, 48 monthly climate values, the CORINE class, five cover shares and three distances.
+
+Complete data were available for 2,814 presence cells. We randomly selected 8,442 complete background cells with centres over 1 km from any readable INVA polygon (seed 123). The final table therefore contains 11,256 cells at a chosen 3:1 ratio. Background cells are not confirmed absences, and the 25\% presence share does not estimate national prevalence. Links to source records and 20 km block IDs were retained for later spatial validation; distance to INVA was used only for background selection.
+
+\subsection{Exploratory data analysis}
+\label{sec:eda}
+We used eight charts to compare presence cells with the sampled background and to explore relationships between the variables. Maps of the environmental layers and modelling sample helped us check their spatial coverage. These steps show which patterns may be useful to investigate during modelling.
+
+Boxplots summarise six climate and elevation variables, while density curves show their overlap (Appendix, Figs.~\ref{fig:climate} and~\ref{fig:densities}). Temperature seasonality (BIO4) was divided by 100 to express its standard deviation in degrees Celsius. We also compared 14 main variables using the difference between the two group means divided by their pooled within-group standard deviation. This standardised difference, $d$, allows comparisons across units; positive values mean higher values at presence cells (Fig.~\ref{fig:smd}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{../plots/01_data_05_group_differences.png}
+\caption{Standardised mean differences: presence minus background. Lines connect values to zero, rather than showing uncertainty.}
+\label{fig:smd}
+\end{figure}
+
+Presence cells are slightly cooler (6.20 versus 6.31$^\circ$C; $d=-0.30$), have greater temperature seasonality ($d=0.41$), and lie higher (114 versus 101 m). Annual precipitation is lower (638 versus 658 mm; $d=-0.32$), as is wettest-month precipitation ($d=-0.32$); wettest-quarter temperature is higher ($d=0.20$). The distributions overlap widely, so no single plotted climate variable clearly separates the groups.
+
+Artificial surfaces show the largest positive difference: 10.5\% versus 2.8\% of cell area ($d=0.52$). Forest and semi-natural cover is lower (28.7\% versus 35.3\%), agriculture dominates both groups (57.9\% versus 59.1\%), and wetland and water shares differ little (Fig.~\ref{fig:fractions}). Presence cells are closer to roads (median 112 versus 162 m) and settlements (660 versus 817 m), but waterway distances are similar (710 versus 706 m). Distance boxplots use a pseudo-log scale to show small values and long tails (Fig.~\ref{fig:distances}). Greater reporting near accessible places may contribute to these patterns.
+
+The monthly heatmap compares mean, minimum and maximum temperature and precipitation using the same standardised differences (Fig.~\ref{fig:monthly}). Presence cells have warmer mean temperatures in April--July and cooler conditions otherwise. November has the largest temperature differences: $d=-0.54$, $-0.55$ and $-0.49$ for mean, minimum and maximum temperature. Precipitation is higher in April and June, lower in July--January, and almost unchanged in February. Its largest negative difference is November ($d=-0.48$). These compare long-term monthly averages, not changes over time.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{../plots/01_data_06_monthly_differences.png}
+\caption{Monthly differences in pooled standard deviation units: presence minus background.}
+\label{fig:monthly}
+\end{figure}
+
+The Spearman heatmap shows related predictors (Fig.~\ref{fig:correlations}). Annual temperature correlates with elevation ($\rho=-0.83$) and seasonality ($-0.71$); annual precipitation with wettest-quarter temperature ($-0.70$) and wettest-month precipitation ($0.69$). Agriculture and forest shares are strongly linked ($-0.84$). No predictors were automatically removed. The count chart documents the chosen sampling ratio (Fig.~\ref{fig:counts}). All comparisons depend on the background sample; nearby cells are not independent. These charts describe associations, rather than proving causes or measuring model performance. Spatial validation remains a later step.

@@ -16,21 +16,8 @@ correlations
 selected_features <- setdiff(predictors, c("elevation_m", "lc_fraction_forest_seminatural"))
 selected_features
 
-set.seed(42)
-blocks <- data.frame(block_id = unique(data$block_id))
-blocks$fold <- sample(rep(1:5, length.out = nrow(blocks)))
-data <- merge(data, blocks, by = "block_id")
-table(data$fold, data$y)   
+source("Train_test_split.R")
+data$sample <- assign_sample(data)
+print(table(data$sample, data$y))
 
-set.seed(42)
-data$fold_random <- sample(rep(1:5, length.out = nrow(data)))
-
-saveRDS(list(data = data, selected_features = selected_features),
-        file.path("data", "processed", "model_setup.rds"))
-
-
-
-
-
-
-
+setup <- list(data = data, selected_features = selected_features, test_extent = test_extent)

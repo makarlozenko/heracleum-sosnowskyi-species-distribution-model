@@ -1,6 +1,6 @@
 library(ggplot2)
 
-output_dir <- file.path(getwd(), "plot")
+output_dir <- file.path(getwd(), "plots")
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 d <- read.csv(file.path("data", "processed", "model_table.csv"))
@@ -22,12 +22,12 @@ finish <- function(title) {
   mtext(title,side=3,outer=TRUE,line=.6,font=2,cex=1.1)
   dev.off()
 }
-for (kind in c('climate','climate_densities')) {
+for (kind in c('01_data_01_climate','01_data_02_climate_distributions')) {
   start(kind,3.0)
   par(mfrow=c(2,3),mar=c(2.8,3.1,1.8,.6),mgp=c(1.8,.5,0),tcl=-.2,cex.axis=.83,cex.lab=.83)
   for (i in seq_along(climate)) {
     x <- ds[[climate[i]]]
-    if (kind=='climate') {
+    if (kind=='01_data_01_climate') {
       boxplot(x~group,horizontal=TRUE,col=colors,outline=TRUE,pch=16,cex=.23,main=names_climate[i],cex.main=.85,yaxt='n',xlab='',ylab='',bty='n')
       axis(2,at=1:2,labels=c('BG','HS'),las=1,tick=FALSE,cex.axis=.85)
     } else {
@@ -38,10 +38,10 @@ for (kind in c('climate','climate_densities')) {
       lines(a,col=colors[1],lwd=1.4); lines(b,col=colors[2],lwd=1.4)
     }
   }
-  finish(if (kind=='climate') 'Climate and elevation' else 'Climate distributions and overlap')
+  finish(if (kind=='01_data_01_climate') 'Climate and elevation' else 'Climate distributions and overlap')
 }
 distances <- c('distance_road_m','distance_waterway_m','distance_settlement_m')
-start('distances',3.0)
+start('01_data_03_distances',3.0)
 par(mfrow=c(3,1),mar=c(2.1,5.4,1.3,.5),mgp=c(1.4,.4,0),tcl=-.15,cex.axis=.85)
 for (i in 1:3) {
   x <- asinh(d[[distances[i]]]/100)
@@ -53,7 +53,7 @@ for (i in 1:3) {
 finish('Distances to landscape features')
 fractions <- c('lc_fraction_artificial','lc_fraction_agriculture','lc_fraction_forest_seminatural','lc_fraction_wetland','lc_fraction_water')
 cover_names <- c('Artificial surfaces','Agriculture','Forest / semi-natural','Wetlands','Water bodies')
-start('fractions',2.65)
+start('01_data_04_land_cover',2.65)
 par(mar=c(3,9,.5,1.2),mgp=c(1.9,.5,0),tcl=-.2,cex.axis=.9)
 means <- sapply(fractions,function(k) tapply(100*d[[k]],group,mean))
 p <- barplot(means[,5:1],beside=TRUE,horiz=TRUE,col=colors,border=NA,xlim=c(0,75),names.arg=rev(cover_names),las=1,cex.names=.9,xlab='Mean share of cell area (%)')
@@ -63,7 +63,7 @@ finish('Average land cover within a cell')
 variables <- c(climate,distances,fractions)
 short <- c('Annual temp.','Temp. SD','Wet-quarter T','Annual rain','Wet-month rain','Elevation','Road distance','Waterway dist.','Settlement dist.','Artificial','Agriculture','Forest','Wetland','Water')
 rho <- cor(d[variables],method='spearman')
-start('correlations',4.85)
+start('01_data_07_correlations',4.85)
 par(mar=c(7.5,8,1,1.3),mgp=c(1.5,.4,0),tcl=0,cex.axis=.82)
 plot(NA,xlim=c(.5,14.5),ylim=c(.5,14.5),xaxs='i',yaxs='i',xaxt='n',yaxt='n',xlab='',ylab='',bty='n')
 palette <- colorRampPalette(c('#6DCDF4','white','#78003F'))(201)
@@ -75,7 +75,7 @@ axis(2,at=14:1,labels=short,las=1,tick=FALSE,cex.axis=.83)
 text(1:14,par('usr')[3]-.35,labels=short,srt=50,adj=1,xpd=NA,cex=.83)
 mtext('Spearman correlation: blue = negative, white = 0, purple = positive',side=1,line=6.2,cex=.8)
 finish('Correlations among main predictors')
-start('counts',1.1)
+start('01_data_08_sample_counts',1.1)
 par(mar=c(2.5,7,.3,1),mgp=c(1.5,.4,0),tcl=-.2)
 n <- as.numeric(table(group))
 p <- barplot(n,horiz=TRUE,col=colors,border=NA,names.arg=levels(group),las=1,xlim=c(0,10500),xlab='Number of cells',cex.names=.9,cex.axis=.85,cex.lab=.9)
@@ -86,7 +86,7 @@ finish('Cells in the analysis')
 v <- c('lc_fraction_artificial','bio4_temp_sd_x100','elevation_m','bio8_temp_wettest_quarter_c','lc_fraction_water','distance_waterway_m','lc_fraction_agriculture','lc_fraction_wetland','lc_fraction_forest_seminatural','distance_settlement_m','bio1_temp_mean_c','bio12_precip_annual_mm','bio13_precip_wettest_month_mm','distance_road_m')
 labels <- c('Artificial surfaces','Temperature seasonality','Elevation','Wettest-quarter temperature','Water bodies','Distance to waterway','Agriculture','Wetlands','Forest / semi-natural','Distance to settlement','Annual mean temperature','Annual precipitation','Wettest-month precipitation','Distance to road')
 smd <- sapply(v,function(k) {a <- d[d$y==1,k]; b <- d[d$y==0,k]; (mean(a)-mean(b))/sqrt(((length(a)-1)*var(a)+(length(b)-1)*var(b))/(length(a)+length(b)-2))})
-png(file.path(output_dir,'differences.png'),width=6.4,height=3.25,units='in',res=300,pointsize=9)
+png(file.path(output_dir,'01_data_05_group_differences.png'),width=6.4,height=3.25,units='in',res=300,pointsize=9)
 par(mar=c(3.2,10,0.5,2),mgp=c(2,0.6,0),tcl=-.2,family='sans',las=1,
     oma=c(0,0,2.2,0))
 y <- 14:1
@@ -117,7 +117,6 @@ theme_set(theme_minimal(base_size = 13) +
                   strip.text = element_text(face = "bold", size = 13),
                   plot.title = element_text(face = "bold", size = 19, hjust = .5),
                   plot.title.position = "plot",
-                  plot.subtitle = element_text(size = 12, hjust = .5, margin = margin(b = 14)),
                   plot.margin = margin(15, 20, 15, 20)))
 
 monthly_effects <- effect_table[effect_table$variable %in% monthly, ]
@@ -136,11 +135,10 @@ monthly_plot <- ggplot(monthly_effects, aes(month, type, fill = difference)) +
   scale_x_continuous(breaks = 1:12, labels = month.abb, expand = c(0, 0)) +
   guides(fill = guide_colorbar(barwidth = grid::unit(9, "cm"), title.position = "top")) +
   labs(title = "When do the groups differ most?",
-       subtitle = "Negative: lower mean at Heracleum sites | Positive: higher mean at Heracleum sites",
        x = NULL, y = NULL) +
   theme(panel.grid = element_blank(), legend.title = element_text(size = 11))
 
-ggsave(file.path(output_dir, "monthly_differences.png"), monthly_plot,
+ggsave(file.path(output_dir, "01_data_06_monthly_differences.png"), monthly_plot,
        device = grDevices::png, width = 15, height = 6, units = "in",
        dpi = 300, bg = "white")
 message("Saved 8 final PNG figures to: ", output_dir)

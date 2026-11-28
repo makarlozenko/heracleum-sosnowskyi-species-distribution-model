@@ -10,7 +10,9 @@ Rplots.pdf
 /data/processed/*
 !/data/processed/model_table.csv
 !/data/processed/predictor_columns.txt
+!/data/processed/model_results.rds
 /maps/
-/plots/data_analysis/
-/plot/
+/plots/*
+!/plots/*.png
 .DS_Store
+/.R-library/

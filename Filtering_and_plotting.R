@@ -5,7 +5,6 @@ library(ggplot2)
 library(patchwork)
 
 dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
-dir.create("maps", showWarnings = FALSE)
 
 set.seed(123)
 crs_m <- 3346               #LKS-94, units are metres
@@ -217,7 +216,10 @@ model_table <- model_table[order(model_table$cell_id), ]
 write_processed(model_table, "model_table.csv")
 
 
-#Maps
+# Optional source maps; disabled in the current analysis workflow.
+make_maps <- FALSE
+if (make_maps) {
+dir.create("maps", showWarnings = FALSE)
 ink <- "#183C3B"
 paper <- "white"
 muted <- "#657B78"
@@ -340,4 +342,4 @@ atlas <- (occurrence_map + sample_map) /
       plot.background = element_rect(fill = paper, colour = NA)
     )
   )
-save_map(atlas, "00_map_atlas", 17, 24)
+save_map(atlas, "00_map_atlas", 17, 24)}
