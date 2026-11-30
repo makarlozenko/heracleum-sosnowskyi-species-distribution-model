@@ -1,10 +1,11 @@
-# Compare the six existing model variants using their exact held-out predictions.
+# Compare eight model variants using their exact held-out predictions.
 # First run: rebuild the cache. Later runs only redraw the comparison figures.
 library(ggplot2)
 library(pROC)
 cache_file <- "data/processed/model_results.rds"
 keys <- c("03_logistic_64", "04_logistic_13", "05_random_forest_64",
-          "06_random_forest_13", "07_maxent_64", "08_maxent_13")
+          "06_random_forest_13", "07_maxent_64", "08_maxent_13",
+          "09_xgboost_64", "10_xgboost_13")
 source("Train_test_split.R")
 signature <- unname(tools::md5sum("data/processed/model_table.csv"))
 cache <- if (file.exists(cache_file)) readRDS(cache_file) else list()
@@ -16,6 +17,7 @@ current <- function(key) {
 if (!all(vapply(keys[1:2], current, logical(1)))) source("Logistic_baseline.R")
 if (!all(vapply(keys[3:4], current, logical(1)))) source("Random_forest.R")
 if (!all(vapply(keys[5:6], current, logical(1)))) source("Maxent.R")
+if (!all(vapply(keys[7:8], current, logical(1)))) source("XGBoost_analysis.R")
 cache <- readRDS(cache_file)[keys]
 stopifnot(all(vapply(cache, function(z) identical(z$cell_id, cache[[1]]$cell_id) &&
   identical(z$y, cache[[1]]$y) && identical(z$data_md5, signature), logical(1))))
@@ -61,7 +63,11 @@ roc_data <- do.call(rbind, lapply(seq_along(cache), function(i) {
   data.frame(Model = comparison$Model[i], FPR = rev(1-curve$specificities), TPR = rev(curve$sensitivities))
 }))
 roc_data$Winner <- roc_data$Model == best
-colours <- setNames(c("#657B78", "#9B9B9B", "#3086A3", "#64A793", "#A598B5", "#BE8A62"), comparison$Model)
+colours <- setNames(
+  c("#657B78", "#9B9B9B", "#3086A3", "#64A793",
+    "#A598B5", "#BE8A62", "#2B8CBE", "#41AB5D"),
+  comparison$Model
+)
 colours[best] <- "#78003F"
 chart <- ggplot(roc_data, aes(FPR, TPR, colour = Model, linetype = Model)) +
   geom_abline(slope = 1, intercept = 0, linetype = 2, colour = "#BBBBBB") +
