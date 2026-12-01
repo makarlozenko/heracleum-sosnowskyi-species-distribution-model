@@ -1,4 +1,9 @@
 #Builds the 1 km modelling tables and the maps from the files in "data"
+# Protect the pinned historical model table from accidental replacement.
+if (file.exists("data/processed/model_table.csv")) {
+  stop("The project uses the pinned old CSV. Do not rebuild or overwrite it.")
+}
+
 library(sf)
 library(terra)
 library(ggplot2)

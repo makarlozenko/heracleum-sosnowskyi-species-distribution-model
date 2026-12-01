@@ -1,132 +1,245 @@
-# Heracleum sosnowskyi in Lithuania
+# Heracleum sosnowskyi species distribution in Lithuania
 
-R scripts for preparing spatial data and exploring the environmental conditions associated with recorded Sosnowsky's hogweed presence in Lithuania.
+An R project comparing logistic regression, Random Forest, MaxEnt and XGBoost on environmental predictors of Sosnowsky's hogweed presence in Lithuania.
 
-## Files
+The current experiment uses the **historical 11,256-cell dataset**, three predictor sets (**64, 13 and 28 variables**), one fixed geographic test area and two classification policies: **0.5** and a **validation-selected cutoff**. There are **12 fitted model variants and 24 test evaluations**.
 
-- `Data_installation.R` downloads occurrence records and environmental datasets into `data/`.
-- `Filtering_and_plotting.R` builds the 1 km modelling table at `data/processed/model_table.csv`. Optional source-map generation is disabled by default (`make_maps <- FALSE`).
-- `Data_analysis.R` produces the eight EDA figures in `plots/`, with filenames starting `01_data_`. Re-running it replaces these 300 dpi PNG files.
-- `Train_test_split.R` defines one fixed 100 x 100 km test rectangle in central Lithuania (LKS-94: x=450000..550000, y=6050000..6150000). Sampled cells inside it are the test sample; all others form the training sample. Change its bounds here for every model.
-- `Modeling_setup.R` keeps all table columns, selects 13 predictors for Random Forest (removes elevation and forest fraction from 15 candidates), assigns the shared train/test sample and keeps the shared `setup` list in R.
-- `Logistic_baseline.R` fits logistic regression on 64 and on 13 predictors, using the fixed test sample and threshold 0.5. It prints metrics in R and writes five PNGs directly to `plots/`: the shared `02_train_test_area` map, two `03_logistic_64_` figures and two `04_logistic_13_` figures (ROC and test errors). Results remain in R as `logistic_64`, `logistic_13` and `results`; no extra tables or text reports are exported.
-- `Random_forest.R` runs Random Forest on 64 and 13 predictors. Each searches 16 combinations of `mtry`, `nodesize`, `maxnodes` and `ntree` on one fixed 80/20 fitting/validation split inside the training sample. The best validation AUC selects the configuration; it is then refitted on all training cells and evaluated on the unchanged geographic test area at threshold 0.5. It adds ROC and error maps under `05_random_forest_64_` and `06_random_forest_13_`. Search grids, models and scores remain in R as `rf_64`, `rf_13` and `rf_results`; no spreadsheets or reports are exported.
-- `Maxent.R` fits MaxEnt presence-background models using `maxnet` on 64 and 13 predictors. It searches nine combinations of feature classes and regularisation on exactly the same fitting/validation rows as Random Forest, refits the winner on all train and evaluates the fixed test area at threshold 0.5. Only ROC and error maps are saved; results stay in R as `maxent_64`, `maxent_13` and `maxent_results`.
-- `Model_evaluation.R` provides identical test metrics, ROC styling and error-map colours for logistic regression, Random Forest and MaxEnt, without subtitles or feature-importance charts.
-- `Compare_models.R` creates three comparison figures for all six model variants: ROC-AUC/AP, threshold-based metrics and overlaid ROC curves. Purple and an asterisk mark the highest observed score in each panel. It uses one internal `data/processed/model_results.rds` cache of exact test predictions, populated by the shared evaluation code; missing/stale-data results are recomputed. Rerun a model after changing its code to refresh its cached results.
-- `Feature_selection_review.R` audits the original feature reduction with a four-set RF ablation on the fixed validation sample only. It prints diagnostics in R and does not change the selected features or generate files.
-- `hogweed.Rproj` opens the project in RStudio.
+## Start here
 
-## View the figures
-
-Open [Plots.html](Plots.html) for a visual gallery of all 24 current figures. Click an image to open its full resolution. All PNGs are in one folder, `plots/`:
-
-| Filename prefix | Contents |
+| What you need | Where to open it |
 |---|---|
-| `01_data_` | Eight data-analysis charts |
-| `02_train_test_area` | One shared train/test map |
-| `03_logistic_64_` | ROC and test errors: 64 predictors |
-| `04_logistic_13_` | ROC and test errors: 13 predictors |
-| `05_random_forest_64_` | ROC and test errors: Random Forest, 64 predictors |
-| `06_random_forest_13_` | ROC and test errors: Random Forest, 13 predictors |
-| `07_maxent_64_` | ROC and test errors: MaxEnt, 64 predictors |
-| `08_maxent_13_` | ROC and test errors: MaxEnt, 13 predictors |
-| `09_comparison_` | Ranking metrics, threshold metrics and all six ROC curves; winners highlighted |
+| Run the final models or redraw their figures | [Final_analysis.R](Final_analysis.R) |
+| Understand the correlation/MI selection | [Variable_selection.R](Variable_selection.R) |
+| Explore the original data | [Data_analysis.R](Data_analysis.R) |
+| Compare all models by AUC and AP | [Model ranking](plots/03_final_ranking.png) |
+| See the cost of changing the cutoff | [Threshold trade-offs](plots/06_final_threshold_cost.png) |
+| Inspect the strongest observed MaxEnt result | [ROC/PR](plots/13_best_maxent_01_curves.png) and [test maps](plots/13_best_maxent_02_test.png) |
+| See all figures | [plots/](plots/) |
+| Read the exact saved numbers and predictions | [data/processed/model_results.rds](data/processed/model_results.rds) |
 
-The current workflow uses one training sample and one fixed geographic test sample and threshold 0.5, with no cross-validation and no Brier score. Compare test ROC-AUC, average precision, precision, sensitivity, specificity, F1 and TSS. The threshold stays at 0.5. Random Forest and MaxEnt parameters are selected using validation data inside train, never the geographic test sample. Use the same feature set when isolating the effect of algorithm choice.
+## Repository structure
 
-The repository includes the modelling table, predictor list, exact held-out prediction cache (`data/processed/model_results.rds`), all 24 current PNG figures and `Plots.html`. Raw geospatial downloads and the project-local R package library are excluded.
-
-
-## Random Forest grid
-
-The same validation rows are used for every candidate and both feature sets (stratified by class, seed 42). This is one fixed validation split, not cross-validation. All candidates keep balanced class sampling per tree, matching the previous Random Forest setup.
-
-| Parameter | 64 predictors | 13 predictors |
-|---|---|---|
-| `mtry` | 8, 16 | 3, 6 |
-| `nodesize` | 5, 20 | 5, 20 |
-| `maxnodes` | 50, 150 | 50, 150 |
-| `ntree` | 200, 500 | 200, 500 |
-
-The full Cartesian product gives 16 configurations per model. After selection, one final forest per feature set is trained on all 9,329 training cells and tested on the same 1,991 cells as the baseline. In R, inspect `rf_64$grid`, `rf_13$grid`, `rf_64$best` and `rf_13$best` for the search results. Run `source("Logistic_baseline.R")` and then `source("Random_forest.R")` to inspect all four models together.
-
-## MaxEnt grid
-
-The implementation is `maxnet` 0.1.4, a MaxEnt presence-background model fitted with `glmnet`, without Java. It uses the same fixed 80/20 stratified fitting/validation rows (seed 42) as Random Forest. The two tuned hyperparameters are:
-
-| Parameter | Values |
-|---|---|
-| Feature classes | `l` (linear), `lq` (linear + quadratic), `lqh` (linear + quadratic + hinge) |
-| Regularisation multiplier | 1, 2, 4 |
-
-All nine combinations are tested for each feature set. Validation ROC-AUC selects the best; ties favour simpler classes and stronger regularisation. Failed candidates, if any, are printed and recorded in the in-memory search grid. The winner is refitted on all train before testing.
-
-Presence environments are also included in the training background, following the MaxEnt convention. This is done explicitly with duplicate detection to avoid the slow row-by-row implementation in maxnet 0.1.4. No validation or test environments are added to fitting data. CORINE remains categorical. Prediction uses `type="logistic"` and training-range clamping; the requested classification threshold is 0.5. MaxEnt logistic scores are not calibrated national occurrence probabilities, and the common numeric threshold does not imply identical probability calibration between algorithms.
-
-Run `source("Maxent.R")`. Install `maxnet` once if needed; this workspace also supports its project-local installation in `.R-library/` (ignored by Git). Inspect `maxent_64$grid`, `maxent_13$grid`, `maxent_64$best` and `maxent_13$best` in R. See the [official maxnet reference](https://cran.r-project.org/web/packages/maxnet/refman/maxnet.html) for feature classes, regularisation, output scales and clamping.
-
-## Review of the original 13 predictors
-
-The original selection was a manual 64 -> 15 -> 13 reduction, not a predictive search. First, all 48 monthly climate columns and the centre-cell CORINE class were excluded as redundant. Then elevation was removed in favour of annual temperature, and forest fraction in favour of agriculture. The initial commit instead removed agriculture; commit `425a303` switched that choice to forest, without a validation comparison in the selection code.
-
-On the current training sample, Spearman correlations are -0.8404 for temperature/elevation and -0.8446 for agriculture/forest. Strong correlation is not exact redundancy. Monthly patterns contain information not fully represented by the six retained bioclimatic summaries; a centre-cell CORINE class and within-cell cover fractions also describe different quantities. The original script printed correlations on the whole table before splitting; future data-driven selection must learn its rules from fitting data only.
-
-`Feature_selection_review.R` keeps one RF configuration fixed (200 trees, mtry=3, nodesize=20, maxnodes=150, balanced tree sampling) and uses the same fitting/validation rows as tuning:
-
-| Feature set | Validation ROC-AUC |
-|---|---|
-| Current 13 | 0.85879 |
-| Original 15 before the correlation exclusions | 0.86591 |
-| Those 15 plus CORINE (16) | 0.86370 |
-| All 64, adding the 48 monthly columns | 0.89698 |
-
-This diagnostic suggests that the bulk deletion of monthly climate columns loses useful information for this forest configuration. It does not prove a best subset, statistical significance or the best configuration for every set, and it does not use test outcomes to select new features.
-
-A better next step is model-specific selection within the existing fitting/validation partition, without forcing a count of 13: retain all 64 as a reference; for logistic regression test elastic-net regularisation; for Random Forest compare feature-group removals on validation; for MaxEnt tune its built-in regularisation and feature classes. Remove a group only when the validation trade-off justifies it. Correlation screening, if used, must be fitted on fitting data and does not replace predictive validation. Keep the geographic test sample out of selection; after repeated inspection of this test area, later improvements are exploratory rather than a new untouched final evaluation.
-
-Highest plotted scores identify observed winners, not statistically significant superiority. Precision, recall and specificity can favour different models. No Brier or accuracy ranking is used.
-
-## Data version
-
-The results are based on data downloaded on **25 November 2026**. Several sources always serve their latest version, so downloading again later gives different data:
-
-| Data | Source | Version used |
-|---|---|---|
-| Invasive species registry (VSTT) | data.gov.lt / geoportal.lt | Live registry, state on 2026-11-25 |
-| Corine Land Cover | data.gov.lt / geoportal.lt | CLC2018, V2020_20u1 |
-| OpenStreetMap | Geofabrik | Extract of 2026-11-24 |
-| GBIF occurrences | api.gbif.org | Live search, 180 records on 2026-11-25 (taxon key 3642949) |
-| WorldClim | geodata.ucdavis.edu | 2.1, 30 arc-seconds |
-| Elevation | geodata.ucdavis.edu | `LTU_elv_msk` |
-| Country boundary | GADM | 4.1 |
-
-To reproduce these results, reuse the existing downloaded files in `data/` (or `data/processed/model_table.csv`) and do not download again. `Data_installation.R` skips files that already exist.
-
-To repeat the analysis with current data, delete the downloaded files in `data/` and run all scripts from the start. Update the date and versions above.
-
-## Run
-
-Open `hogweed.Rproj` in RStudio and install the required packages once:
-
-```r
-install.packages(c("sf", "terra", "ggplot2", "patchwork", "scales", "curl",
-                   "jsonlite", "DBI", "RSQLite", "foreign", "pROC", "randomForest", "maxnet"))
+```text
+.
+├── hogweed.Rproj                    Open this project in RStudio
+├── Data_installation.R              Download original source datasets
+├── Filtering_and_plotting.R         Build modelling data from source files
+├── Data_analysis.R                  Exploratory data analysis: 8 figures
+├── Variable_selection.R             Correlation/MI selection and its diagram
+├── Final_analysis.R                 All 4 algorithms, searches and model figures
+├── README.md                        This guide
+├── .gitignore                       Exclude downloads, libraries and temp files
+├── .gitattributes                   Preserve the historical CSV byte-for-byte
+├── data/
+│   └── processed/
+│       ├── model_table.csv          Pinned historical modelling data; tracked
+│       ├── predictor_columns.txt    Names of the 64 model inputs; tracked
+│       ├── model_results.rds        Predictions, metrics and searches; tracked
+│       └── maxent_search.rds        Optional local search checkpoint; ignored
+└── plots/                           30 PNGs, all tracked in Git
 ```
 
-Run the scripts in this order from the project folder:
+Only **five R scripts** remain. The old standalone model scripts, HTML gallery, Python verification script and generated report folder have been removed. Ruta's XGBoost grid and fitting logic are included in `Final_analysis.R`, with attribution to commit `d7a0d2d` and compatibility adjustments for the installed XGBoost API. No separate Ruta source file is needed.
+
+Additional preparation outputs may exist locally in `data/processed/`: `grid_predictors.csv`, `cell_occurrence_links.csv`, `land_cover_legend.csv` and `occurrences.gpkg`. They are ignored by Git and are not needed to run the current analysis from the pinned CSV. Downloaded source files under `data/`, `.R-library/`, `.Rproj.user/` and R session history are also local only.
+
+## Running the project
+
+### Use the existing data and saved results
+
+Open `hogweed.Rproj` in RStudio, or set the working directory to the repository root. Start a fresh R session, then run:
 
 ```r
-source("Data_installation.R")
-source("Filtering_and_plotting.R")
-source("Data_analysis.R")
-source("Modeling_setup.R")
-source("Logistic_baseline.R")
-source("Random_forest.R")
-source("Maxent.R")
-source("Compare_models.R")
+# Use project-local packages too, if present.
+.libPaths(c(".R-library", .libPaths()))
+
+source("Data_analysis.R")       # Redraw exploratory figures
+source("Variable_selection.R")  # Recompute the 28-variable selection and diagram
+source("Final_analysis.R")      # Reuse cached model results and redraw figures
 ```
 
-The download step requires internet access and retrieves large geospatial datasets (see Data version above). `data/processed/model_table.csv` is included in the repository, so you can skip the first two scripts and run only `Data_analysis.R` and `Modeling_setup.R`. Running `Data_installation.R` on a fresh copy downloads current data, and `Filtering_and_plotting.R` then overwrites `model_table.csv` with a different table.
+The scripts can also be run independently. `Final_analysis.R` contains its own data setup, predictor lists, split, training functions, metrics and plotting code; it does not source any removed helper script.
 
-The analysis compares recorded presence with sampled background cells. Background cells are not confirmed absences; the 3:1 sampling ratio does not estimate species prevalence.
+At the top of `Final_analysis.R`:
+
+```r
+train_models <- FALSE
+```
+
+- **FALSE:** load `model_results.rds` and redraw the model figures. Native importance tables are also reused if present. If an importance table is missing or incompatible, only its selected tree model is refitted.
+- **TRUE:** repeat model fitting and hyperparameter searches for all three predictor sets, select cutoffs on validation, save results and redraw figures. This can take substantially longer, especially for MaxEnt. The optional local `maxent_search.rds` checkpoint reuses compatible completed searches.
+
+The core analysis packages are `ggplot2`, `patchwork`, `pROC`, `randomForest`, `maxnet`, `xgboost` and `infotheo`. The current workflow was run with **R 4.2.3**, **maxnet 0.1.4** and **XGBoost 1.7.10.1**. The XGBoost code uses that API's `watchlist` and `iterationrange` arguments; a newer major package version may require adaptation. Installed libraries are not bundled in the repository.
+
+### Source-data preparation
+
+`Data_installation.R` downloads source datasets and skips files already present. Sources include GADM boundaries, WorldClim 2.1 climate, elevation, Lithuanian invasive-species records, GBIF occurrences, CORINE land cover and Geofabrik/OpenStreetMap data.
+
+`Filtering_and_plotting.R` documents preparation of the 1 km modelling grid, labels, environmental predictors and distance variables. Its additional dependencies include `sf`, `terra`, `DBI`, `RSQLite`, `foreign`, `curl` and `jsonlite`, as used by the preparation/download scripts.
+
+**Do not run preparation to refresh this experiment.** `Filtering_and_plotting.R` deliberately stops if the pinned `model_table.csv` exists. The team decided to retain the old rows. Downloading current source data and rebuilding a table would constitute a different experiment.
+
+## Data and split
+
+The modelling table is pinned to MD5 **`27b6b6a6b8e6f98f0eddcd292797d6f8`**. The analysis scripts verify it before proceeding; `.gitattributes` prevents Git line-ending conversion from changing this file.
+
+| Sample | Cells | Presence | Background |
+|---|---:|---:|---:|
+| Full historical table | 11,256 | 2,814 | 8,442 |
+| Geographic train | 9,248 | 2,032 | 7,216 |
+| Geographic test | 2,008 | 782 | 1,226 |
+| Fitting subset inside train | 7,399 | 1,626 | 5,773 |
+| Validation subset inside train | 1,849 | 406 | 1,443 |
+
+- `y = 1` denotes presence; `y = 0` denotes sampled background, **not confirmed absence**.
+- `cell_id` identifies a grid cell. `x_m` and `y_m` are LKS-94 / EPSG:3346 coordinates in metres.
+- The fixed test rectangle is **450,000 ≤ x < 550,000** and **6,050,000 ≤ y < 6,150,000**.
+- The remaining cells form train. One fixed stratified 80/20 split inside train, with seed 42, supplies fitting and validation rows.
+- The current model workflow uses **one validation holdout, not five-fold cross-validation**. The outer test is geographic; the inner validation split is stratified random.
+- Only columns listed in `predictor_columns.txt` are model inputs. Coordinates, labels, `block_id` and other preparation metadata are excluded.
+
+![Fixed geographic training and test samples](plots/02_train_test_area.png)
+
+## The three predictor sets
+
+| Set | Meaning | Definition |
+|---|---|---|
+| 64 | All original environmental predictors | `data/processed/predictor_columns.txt` |
+| 13 | Historical manual selection, retained for comparison | `selected_features` in `Final_analysis.R` |
+| 28 | Correlation/MI reduction within semantic blocks | Calculated in `Variable_selection.R`; frozen as `final_features` in `Final_analysis.R` |
+
+The 64 inputs cover temperature, precipitation, elevation, land cover and distances to roads, waterways and settlements. CORINE is treated as a categorical predictor. Dummy/basis expansion inside a model does not change the reported number of original variables.
+
+The 28-variable procedure is:
+
+1. Exclude all geographic test cells, leaving 9,248 training cells.
+2. Separate variables into five meaningful blocks: temperature, precipitation, elevation, land cover and distances.
+3. Within each block, cluster numerical predictors using distance `1 - abs(Spearman correlation)`, complete linkage and a correlation threshold of **0.7**. Group sizes are not forced to be equal. CORINE forms its own categorical group.
+4. Calculate empirical mutual information with `y`; numerical variables use **10 equal-width bins**, while CORINE uses its categories.
+5. Keep the highest-MI variable from each group. This leaves **28 predictors**: 12 temperature, 7 precipitation, 1 elevation, 5 land-cover and 3 distance variables.
+
+![Training-only variable-selection workflow](plots/10_feature_selection.png)
+
+The selector prints its groups, MI values and winners to the R console. It does not create extra CSV reports or automatically overwrite the frozen list in `Final_analysis.R`.
+
+Complete linkage controls correlations inside each numeric group, not every retained pair across all groups. The final set is not guaranteed to be globally decorrelated. Selection uses the **whole geographic training sample**, including the later internal validation rows, so validation AUC for the 28-variable pipeline is not fully independent of feature selection. Geographic test cells are excluded from selection.
+
+## Model fitting and hyperparameter searches
+
+All model variants use the same old CSV, outer test area and inner fitting/validation rows. Candidate hyperparameters are ranked by **validation ROC AUC**. The chosen configuration is then refitted on all 9,248 geographic training cells before predicting the test area.
+
+| Algorithm | Parameters searched | Fixed settings / handling |
+|---|---|---|
+| Logistic regression | No hyperparameter search | Unregularised binomial GLM; numeric inputs scaled using the relevant training rows; CORINE reference class 211 |
+| Random Forest | `mtry`: √p rounded down or twice that; `nodesize`: 5/20; `maxnodes`: 50/150; `ntree`: 200/500 | 16 combinations per set; balanced class sampling within each tree; seed 42 |
+| MaxEnt (`maxnet`) | Feature classes: L/LQ/H/LQH/LQPH; `regmult`: 0.5/1/2/4; hinge knots: 10/50 | 32 distinct combinations per set; redundant non-hinge combinations skipped; logistic output with clamping |
+| XGBoost | `max_depth`: 2/4; `min_child_weight`: 1/5; `gamma`: 0/1; `subsample`: 0.7/0.9 | 16 combinations per set; `colsample_bytree = 0.8`, `eta = 0.05`, up to 1,500 rounds, validation early stopping after 30 rounds, 2 threads, seed 42 |
+
+For RF, `mtry` is 8/16 for 64 variables, 3/6 for 13 and 5/10 for 28. XGBoost keeps all presences and samples the same number of background rows for fitting; its best iteration is selected on validation and used for the final refit. MaxEnt feature classes mean linear (L), quadratic (Q), hinge (H) and pairwise products (P). The code removes a duplicated full-range hinge column to keep `maxnet` prediction consistent.
+
+### Classification cutoffs and evaluation
+
+Every fitted model produces **one test score vector**, evaluated using two cutoffs:
+
+- **Fixed 0.5.** The same default cutoff for all models.
+- **Validation TSS.** Search the unique validation scores plus 0, 0.5 and 1; maximise `TSS = recall + specificity - 1`. Ties favour the cutoff closest to 0.5, then the smaller cutoff. Apply that value to the unchanged test scores.
+
+The reported metrics are ROC AUC, average precision (AP), precision, recall, specificity, F1, TSS and TP/FP/FN/TN counts. Accuracy is not a primary measure: class imbalance can make background-heavy predictions look successful while missing presences. Background labels also limit the ecological interpretation of false positives and specificity.
+
+ROC AUC and AP measure ranking and therefore **do not change when the cutoff changes**. AP here is step-weighted average precision, not trapezoidal PR area. Precision, recall, specificity, F1 and TSS do depend on the cutoff. The ROC/PR figures now show curves without threshold markers or auxiliary reference lines; individual figures retain AUC/AP labels.
+
+## Current saved results
+
+These values come from the committed `model_results.rds`, rounded to three decimals. The cutoff is optimised for **validation TSS**, not test F1.
+
+| Model | Validation AUC | Test AUC | Test AP | F1, 0.5 | F1, tuned | Tuned cutoff |
+|---|---:|---:|---:|---:|---:|---:|
+| Logistic: 64 features | 0.824 | 0.600 | 0.496 | 0.172 | 0.401 | 0.256 |
+| Logistic: 13 features | 0.758 | 0.445 | 0.366 | 0.093 | 0.251 | 0.271 |
+| Logistic: 28 features | 0.803 | 0.576 | 0.471 | 0.093 | 0.266 | 0.268 |
+| Random Forest: 64 features | 0.892 | 0.617 | 0.501 | 0.309 | 0.427 | 0.380 |
+| Random Forest: 13 features | 0.854 | 0.593 | 0.487 | 0.419 | 0.430 | 0.475 |
+| Random Forest: 28 features | 0.877 | 0.600 | 0.504 | 0.314 | 0.388 | 0.410 |
+| MaxEnt: 64 features | 0.864 | **0.695** | **0.619** | 0.513 | **0.592** | 0.293 |
+| MaxEnt: 13 features | 0.797 | 0.622 | 0.517 | 0.325 | 0.468 | 0.406 |
+| MaxEnt: 28 features | 0.840 | 0.663 | 0.565 | 0.353 | 0.554 | 0.351 |
+| XGBoost: 64 features | 0.889 | 0.655 | 0.527 | 0.497 | 0.497 | 0.501 |
+| XGBoost: 13 features | 0.844 | 0.623 | 0.474 | 0.440 | 0.479 | 0.452 |
+| XGBoost: 28 features | 0.872 | 0.666 | 0.558 | 0.517 | 0.534 | 0.466 |
+
+![Test ROC AUC and AP comparison](plots/03_final_ranking.png)
+
+MaxEnt with all 64 variables has the strongest observed test AUC/AP. Reducing the inputs did not improve test AUC for logistic regression, RF or MaxEnt. XGBoost is an exception: 28 variables have higher observed test AUC than 64, although 64 has higher validation AUC. The sizeable validation-to-geographic-test gaps indicate limited transfer to this held-out area.
+
+The individual `13_best_` figures display the variant with the **highest observed test AUC within each algorithm**, as explicitly chosen for the retrospective comparison: Logistic 64, RF 64, MaxEnt 64 and XGBoost 28. This is a display choice informed by test results, not an independently validated model-selection procedure. Hyperparameters and cutoffs themselves remain validation-selected.
+
+![Selected MaxEnt ROC and precision-recall curves](plots/13_best_maxent_01_curves.png)
+
+For MaxEnt 64, lowering the cutoff from 0.5 to about 0.293 increases test recall **0.444 → 0.843** and F1 **0.513 → 0.592**, but precision drops **0.608 → 0.456** and background false positives increase **224 → 786**. Test TSS also falls **0.261 → 0.202** despite optimisation on validation. A lower cutoff therefore has a measurable cost; improvement on validation does not guarantee improvement in every test metric.
+
+![Observed MaxEnt test sample and predictions at both cutoffs](plots/13_best_maxent_02_test.png)
+
+Map colours distinguish observed background/presence and prediction outcomes. TP means presence found, FN presence missed, FP background flagged and TN background classified as background. MaxEnt's logistic output is used as a model score here; it is not established as a calibrated occurrence probability.
+
+## Figure directory: what each file shows
+
+All **30 current PNGs** are in one [plots/](plots/) folder. No HTML gallery or separate report folders are required.
+
+| File or pattern | Contents | Generated by |
+|---|---|---|
+| `01_data_01_climate.png` | Climate/elevation boxplots by label | `Data_analysis.R` |
+| `01_data_02_climate_distributions.png` | Climate distribution overlap | `Data_analysis.R` |
+| `01_data_03_distances.png` | Road, waterway and settlement distances | `Data_analysis.R` |
+| `01_data_04_land_cover.png` | Land-cover fractions | `Data_analysis.R` |
+| `01_data_05_group_differences.png` | Standardised presence/background differences | `Data_analysis.R` |
+| `01_data_06_monthly_differences.png` | Monthly climate differences | `Data_analysis.R` |
+| `01_data_07_correlations.png` | Predictor correlations | `Data_analysis.R` |
+| `01_data_08_sample_counts.png` | Label counts | `Data_analysis.R` |
+| `02_train_test_area.png` | Geographic train/test split | `Final_analysis.R` |
+| `03_final_ranking.png` | Test AUC/AP ranking, with winners highlighted | `Final_analysis.R` |
+| `04_final_fixed_threshold.png` | Test classification metrics at 0.5 | `Final_analysis.R` |
+| `05_final_tuned_threshold.png` | Test classification metrics at validation-selected cutoffs | `Final_analysis.R` |
+| `06_final_threshold_cost.png` | Metric gains/losses after cutoff optimisation | `Final_analysis.R` |
+| `07_final_curves.png` | ROC/PR curves for all four algorithms and three input sets | `Final_analysis.R` |
+| `08_final_logistic_test.png` | Logistic test outcomes: three sets × two cutoffs | `Final_analysis.R` |
+| `09_final_forest_test.png` | RF test outcomes: three sets × two cutoffs | `Final_analysis.R` |
+| `10_feature_selection.png` | Correlation/MI selection diagram | `Variable_selection.R` |
+| `10_final_maxent_test.png` | MaxEnt test outcomes: three sets × two cutoffs | `Final_analysis.R` |
+| `11_final_validation_thresholds.png` | Validation TSS versus classification cutoff | `Final_analysis.R` |
+| `12_final_xgboost_test.png` | XGBoost test outcomes: three sets × two cutoffs | `Final_analysis.R` |
+| `13_best_{logistic,forest,maxent,xgboost}_01_curves.png` | Four individual ROC/PR figures with AUC/AP | `Final_analysis.R` |
+| `13_best_{logistic,forest,maxent,xgboost}_02_test.png` | Four individual observed/fixed/tuned test maps | `Final_analysis.R` |
+| `14_importance_forest.png` | Top 12 predictors: native RF Gini importance | `Final_analysis.R` |
+| `14_importance_xgboost.png` | Top 12 predictors: native XGBoost Gain | `Final_analysis.R` |
+
+### Native feature importance only
+
+Importance is calculated only for the selected **RF 64** and **XGBoost 28** models, using `randomForest::importance(type = 2)` and `xgboost::xgb.importance()`. For XGBoost, CORINE dummy-column Gain is summed back into the original land-cover variable. There is **no importance code or figure for logistic regression or MaxEnt**.
+
+![Selected XGBoost native Gain importance](plots/14_importance_xgboost.png)
+
+Gini and Gain have different scales; do not compare their numbers across algorithms. Correlated predictors can share importance, and split-based measures can favour variables with more possible splits. These charts describe the fitted models, not causal environmental effects. Changing the classification cutoff does not change native importance.
+
+Method references: [randomForest importance](https://search.r-project.org/CRAN/refmans/randomForest/html/importance.html), [XGBoost importance](https://xgboost.readthedocs.io/en/latest/r_docs/R-package/docs/reference/xgb.importance.html).
+
+## Accessing the saved numbers
+
+```r
+results <- readRDS("data/processed/model_results.rds")
+names(results)  # Twelve model variants
+
+# MaxEnt with all 64 original variables:
+maxent <- results[["07_maxent_64"]]
+maxent$threshold_scores       # Both cutoffs and all test metrics
+maxent$tuning$best            # Selected hyperparameters
+maxent$features               # Exact original input-variable names
+maxent$cell_id                # Test-cell IDs, aligned with the next vector
+maxent$probability            # Saved test scores
+maxent$validation_probability # Scores used for parameter/cutoff selection
+
+# Full native importance tables, not just the plotted top 12:
+results[["05_random_forest_64"]]$importance$values
+results[["16_xgboost_28"]]$importance$values
+```
+
+The results cache also retains searched parameter grids, split IDs, cutoffs, validation labels and dataset identity checks. It stores evaluation results rather than deployment-ready fitted model objects. No extra Excel or text result reports are generated. If the dataset, split or predictor list no longer matches the cache, the final script stops rather than silently mixing experiments.

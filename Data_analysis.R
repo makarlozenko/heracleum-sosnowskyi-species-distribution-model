@@ -3,7 +3,9 @@ library(ggplot2)
 output_dir <- file.path(getwd(), "plots")
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
-d <- read.csv(file.path("data", "processed", "model_table.csv"))
+csv_file <- file.path("data", "processed", "model_table.csv")
+stopifnot(unname(tools::md5sum(csv_file)) == "27b6b6a6b8e6f98f0eddcd292797d6f8")
+d <- read.csv(csv_file)
 stopifnot(!anyNA(d$y), setequal(d$y, c(0, 1)))
 
 # Climate, distances, land cover, correlations and sample sizes

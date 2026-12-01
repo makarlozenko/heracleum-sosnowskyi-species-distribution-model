@@ -1,0 +1,2 @@
+# Preserve the pinned CSV byte-for-byte, including its line endings.
+data/processed/model_table.csv -text
