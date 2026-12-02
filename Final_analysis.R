@@ -749,7 +749,7 @@ for (algorithm in c("Random Forest", "XGBoost")) {
   print(importance[c("Feature", "Importance")], row.names = FALSE, digits = 4)
 }
 
-# 10. FINAL SURVEY MAP: A SEPARATE MAXENT REFIT ON THE WHOLE OLD SAMPLE
+# 10. FINAL SURVEY MAPS: ONE SEPARATE MAXENT REFIT ON THE WHOLE OLD SAMPLE
 # Nothing below changes the experiments, splits, cutoffs or model_results.rds.
 # This model is for mapping only. Its old test cells now join training, so the
 # earlier test metrics do NOT independently evaluate this all-data refit.
@@ -779,12 +779,13 @@ local({
   map_used <- map_grid$cell_id %in% map_training$cell_id
   # Missing inputs and unseen CORINE categories cannot receive a valid score.
   map_usable <- complete.cases(map_grid[map_features])
-  map_rows <- which(!map_used & map_usable)
+  map_rows <- which(map_usable)
+  map_new_rows <- which(!map_used & map_usable)
 
   # A separate LOCAL cache avoids repeating this refit on every plot redraw.
   # It is ignored by Git and never replaces the experimental results cache.
   map_cache_file <- "data/processed/lithuania_suitability.rds"
-  map_settings <- list(version = 1, data_md5 = map_csv_md5,
+  map_settings <- list(version = 2, data_md5 = map_csv_md5,
     grid_md5 = unname(tools::md5sum(map_grid_file)), features = map_features,
     parameters = map_parameters, maxnet_version = as.character(packageVersion("maxnet")))
   map_saved <- if (file.exists(map_cache_file)) readRDS(map_cache_file) else NULL
@@ -827,18 +828,34 @@ local({
     all(is.finite(map_saved$score[map_rows])),
     all(is.na(map_saved$score[-map_rows])))
   map_grid$Suitability <- map_saved$score
-  map_known <- map_grid[map_used, ]
-  map_missing <- map_grid[!map_used & !map_usable, ]
-  map_new <- map_grid[map_rows, ]
+  map_full <- map_grid[map_rows, c("x_m", "y_m", "Suitability")]
+  map_new <- map_grid[map_new_rows, c("x_m", "y_m", "Suitability")]
+  map_known <- map_grid[map_used, c("x_m", "y_m")]
+  map_missing <- map_grid[!map_usable, c("x_m", "y_m")]
 
-  # Grey = the whole old model sample; colour = only previously unused cells.
-  # Pale grey = no prediction. Scores are relative suitability, not confirmed
-  # occurrence, calibrated probability or evidence of future spread.
+  # FIRST WIDE FIGURE: complete suitability beside the masked, unused-cell map.
+  # Both panels use the SAME score scale and SAME all-data model.
+  map_panels <- c("All usable cells", "Outside model sample")
+  map_continuous <- rbind(
+    transform(map_full, Panel = map_panels[1]),
+    transform(map_new, Panel = map_panels[2]))
+  map_missing_both <- rbind(
+    transform(map_missing, Panel = map_panels[1]),
+    transform(map_missing, Panel = map_panels[2]))
+  map_known$Panel <- map_panels[2]
+  map_continuous$Panel <- factor(map_continuous$Panel, levels = map_panels)
+  map_missing_both$Panel <- factor(map_missing_both$Panel, levels = map_panels)
+  map_known$Panel <- factor(map_known$Panel, levels = map_panels)
+  map_theme <- theme_minimal(base_size = 12) +
+    theme(text = element_text(colour = "#253333"),
+      plot.title = element_text(face = "bold", hjust = .5),
+      strip.text = element_text(face = "bold", size = 12),
+      panel.grid = element_blank(), legend.position = "bottom", legend.box = "vertical")
   map_chart <- ggplot() +
-    geom_tile(data = map_missing,
+    geom_tile(data = map_missing_both,
       aes(x_m/1000, y_m/1000, colour = "No prediction"),
       fill = "#F2F2F2", width = 1, height = 1, linewidth = .01) +
-    geom_tile(data = map_new, aes(x_m/1000, y_m/1000, fill = Suitability),
+    geom_tile(data = map_continuous, aes(x_m/1000, y_m/1000, fill = Suitability),
               width = 1, height = 1) +
     geom_tile(data = map_known,
       aes(x_m/1000, y_m/1000, colour = "Model sample"),
@@ -851,15 +868,42 @@ local({
       breaks = c("Model sample", "No prediction"),
       guide = guide_legend(order = 2, nrow = 1,
         override.aes = list(fill = c("#9DA7A7", "#F2F2F2"), colour = "#777777"))) +
-    coord_equal(expand = FALSE) +
-    labs(title = "Priority areas for hogweed surveys",
-         x = "Easting (km, LKS-94)", y = "Northing (km, LKS-94)") +
-    theme_minimal(base_size = 12) +
-    theme(text = element_text(colour = "#253333"),
-      plot.title = element_text(face = "bold", hjust = .5),
-      panel.grid = element_blank(), legend.position = "bottom", legend.box = "vertical")
+    facet_wrap(~Panel, nrow = 1) + coord_equal(expand = FALSE) +
+    labs(title = "MaxEnt suitability across Lithuania",
+         x = "Easting (km, LKS-94)", y = "Northing (km, LKS-94)") + map_theme
   ggsave("plots/15_lithuania_survey_priorities.png", map_chart,
-         width = 9, height = 8, dpi = 300, bg = "white")
-  cat("\nSurvey map: grey sample =", nrow(map_known),
-      "; coloured cells =", nrow(map_new), "; no prediction =", nrow(map_missing), "\n")
+         width = 16, height = 8, dpi = 300, bg = "white")
+
+  # SECOND WIDE FIGURE: two cutoffs applied to the SAME unused-cell scores.
+  # Reuse the old validation-selected cutoff; never retune it on all-data labels.
+  map_cutoffs <- c(0.5, map_reference$selected_threshold)
+  map_labels <- c("Stricter: t = 0.500",
+    paste0("More sensitive: t = ", sprintf("%.3f", map_cutoffs[2])))
+  map_binary <- NULL
+  map_counts <- NULL
+  for (i in 1:2) {
+    flagged <- map_grid$Suitability >= map_cutoffs[i]
+    status <- ifelse(!map_usable, "No prediction",
+      ifelse(map_used, "Model sample", ifelse(flagged, "Flagged for survey", "Below cutoff")))
+    map_binary <- rbind(map_binary, data.frame(
+      map_grid[c("x_m", "y_m")], Status = status, Panel = map_labels[i]))
+    map_counts <- rbind(map_counts, data.frame(Cutoff = map_cutoffs[i],
+      Flagged = sum(flagged[map_new_rows]), Eligible = length(map_new_rows)))
+  }
+  map_binary$Panel <- factor(map_binary$Panel, levels = map_labels)
+  map_colours <- c("Flagged for survey" = "#78003F", "Below cutoff" = "#6DCDF4",
+                   "Model sample" = "#9DA7A7", "No prediction" = "#F2F2F2")
+  map_binary$Status <- factor(map_binary$Status, levels = names(map_colours))
+  map_threshold_chart <- ggplot(map_binary, aes(x_m/1000, y_m/1000, fill = Status)) +
+    geom_tile(width = 1, height = 1) +
+    scale_fill_manual(values = map_colours, name = NULL, drop = FALSE) +
+    facet_wrap(~Panel, nrow = 1) + coord_equal(expand = FALSE) +
+    labs(title = "Survey priorities at two classification cutoffs",
+         x = "Easting (km, LKS-94)", y = "Northing (km, LKS-94)") + map_theme
+  ggsave("plots/16_lithuania_threshold_comparison.png", map_threshold_chart,
+         width = 16, height = 8, dpi = 300, bg = "white")
+  cat("\nSurvey maps: model sample =", sum(map_used),
+      "; unused scored cells =", length(map_new_rows),
+      "; no prediction =", sum(!map_usable), "\n")
+  print(map_counts, row.names = FALSE, digits = 4)
 })
