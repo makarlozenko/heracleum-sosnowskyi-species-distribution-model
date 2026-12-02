@@ -748,3 +748,118 @@ for (algorithm in c("Random Forest", "XGBoost")) {
   cat("\n", winner, "\n", entry$importance$method, "\n")
   print(importance[c("Feature", "Importance")], row.names = FALSE, digits = 4)
 }
+
+# 10. FINAL SURVEY MAP: A SEPARATE MAXENT REFIT ON THE WHOLE OLD SAMPLE
+# Nothing below changes the experiments, splits, cutoffs or model_results.rds.
+# This model is for mapping only. Its old test cells now join training, so the
+# earlier test metrics do NOT independently evaluate this all-data refit.
+local({
+  map_training <- read.csv("data/processed/model_table.csv")
+  map_features <- readLines("data/processed/predictor_columns.txt")
+  map_csv_md5 <- unname(tools::md5sum("data/processed/model_table.csv"))
+  stopifnot(map_csv_md5 == "27b6b6a6b8e6f98f0eddcd292797d6f8",
+            nrow(map_training) == 11256, length(map_features) == 64)
+  map_reference <- readRDS("data/processed/model_results.rds")[["07_maxent_64"]]
+  map_parameters <- map_reference$tuning$best
+  stopifnot(identical(map_features, map_reference$features))
+
+  # Compact copy of the EXISTING national grid: coordinates and inputs, no labels.
+  # Never download fresh observations or append rows to the old model table.
+  map_grid_file <- "data/processed/prediction_grid.rds"
+  map_grid <- readRDS(map_grid_file)
+  map_match <- match(map_training$cell_id, map_grid$cell_id)
+  stopifnot(!anyDuplicated(map_grid$cell_id), !anyNA(map_match),
+    all(map_training$x_m == map_grid$x_m[map_match]),
+    all(map_training$y_m == map_grid$y_m[map_match]),
+    isTRUE(all.equal(map_training[map_features], map_grid[map_match, map_features],
+                     check.attributes = FALSE)))
+  map_training$land_cover_clc <- factor(map_training$land_cover_clc)
+  map_grid$land_cover_clc <- factor(map_grid$land_cover_clc,
+                                    levels = levels(map_training$land_cover_clc))
+  map_used <- map_grid$cell_id %in% map_training$cell_id
+  # Missing inputs and unseen CORINE categories cannot receive a valid score.
+  map_usable <- complete.cases(map_grid[map_features])
+  map_rows <- which(!map_used & map_usable)
+
+  # A separate LOCAL cache avoids repeating this refit on every plot redraw.
+  # It is ignored by Git and never replaces the experimental results cache.
+  map_cache_file <- "data/processed/lithuania_suitability.rds"
+  map_settings <- list(version = 1, data_md5 = map_csv_md5,
+    grid_md5 = unname(tools::md5sum(map_grid_file)), features = map_features,
+    parameters = map_parameters, maxnet_version = as.character(packageVersion("maxnet")))
+  map_saved <- if (file.exists(map_cache_file)) readRDS(map_cache_file) else NULL
+  if (!identical(map_saved$settings, map_settings)) {
+    message("Survey map: refitting MaxEnt on all 11,256 old sample cells.")
+    map_x <- map_training[map_features]
+    map_y <- map_training$y
+    # Same presence/background handling and hinge correction as fit_maxent().
+    map_background <- map_x[map_y == 0, , drop = FALSE]
+    map_presence <- map_x[map_y == 1, , drop = FALSE]
+    map_duplicate <- duplicated(rbind(map_background, map_presence))
+    map_additions <- map_presence[!tail(map_duplicate, nrow(map_presence)), , drop = FALSE]
+    map_x <- rbind(map_x, map_additions)
+    map_y <- c(map_y, rep(0, nrow(map_additions)))
+    hinge <- function(x) {
+      basis <- maxnet::hinge(x, nknots = map_parameters$knots)
+      basis[, !duplicated(colnames(basis)), drop = FALSE]
+    }
+    map_formula <- maxnet::maxnet.formula(map_y, map_x, classes = map_parameters$classes)
+    environment(map_formula) <- environment()
+    map_model <- maxnet::maxnet(map_y, map_x, f = map_formula,
+      regmult = map_parameters$regmult, addsamplestobackground = FALSE, maxit = 1000000)
+
+    # Small batches keep national-grid prediction within a modest memory budget.
+    map_score <- rep(NA_real_, nrow(map_grid))
+    for (first in seq(1, length(map_rows), by = 2000)) {
+      rows <- map_rows[first:min(first+1999, length(map_rows))]
+      map_score[rows] <- as.numeric(predict(map_model, map_grid[rows, map_features],
+                                           type = "logistic", clamp = TRUE))
+    }
+    stopifnot(all(is.finite(map_score[map_rows])),
+              all(map_score[map_rows] >= 0 & map_score[map_rows] <= 1))
+    map_saved <- list(settings = map_settings, cell_id = map_grid$cell_id,
+      training_cell_ids = map_training$cell_id, score = map_score)
+    saveRDS(map_saved, map_cache_file)
+  }
+  stopifnot(identical(map_saved$cell_id, map_grid$cell_id),
+    identical(map_saved$training_cell_ids, map_training$cell_id),
+    length(map_saved$score) == nrow(map_grid),
+    all(is.finite(map_saved$score[map_rows])),
+    all(is.na(map_saved$score[-map_rows])))
+  map_grid$Suitability <- map_saved$score
+  map_known <- map_grid[map_used, ]
+  map_missing <- map_grid[!map_used & !map_usable, ]
+  map_new <- map_grid[map_rows, ]
+
+  # Grey = the whole old model sample; colour = only previously unused cells.
+  # Pale grey = no prediction. Scores are relative suitability, not confirmed
+  # occurrence, calibrated probability or evidence of future spread.
+  map_chart <- ggplot() +
+    geom_tile(data = map_missing,
+      aes(x_m/1000, y_m/1000, colour = "No prediction"),
+      fill = "#F2F2F2", width = 1, height = 1, linewidth = .01) +
+    geom_tile(data = map_new, aes(x_m/1000, y_m/1000, fill = Suitability),
+              width = 1, height = 1) +
+    geom_tile(data = map_known,
+      aes(x_m/1000, y_m/1000, colour = "Model sample"),
+      fill = "#9DA7A7", width = 1, height = 1, linewidth = .01) +
+    scale_fill_gradientn(colours = c("#6DCDF4", "#F4F0EC", "#78003F"),
+      limits = c(0,1), name = "Relative suitability",
+      guide = guide_colourbar(order = 1, barwidth = grid::unit(6, "cm"))) +
+    scale_colour_manual(name = NULL,
+      values = c("Model sample" = "#9DA7A7", "No prediction" = "#F2F2F2"),
+      breaks = c("Model sample", "No prediction"),
+      guide = guide_legend(order = 2, nrow = 1,
+        override.aes = list(fill = c("#9DA7A7", "#F2F2F2"), colour = "#777777"))) +
+    coord_equal(expand = FALSE) +
+    labs(title = "Priority areas for hogweed surveys",
+         x = "Easting (km, LKS-94)", y = "Northing (km, LKS-94)") +
+    theme_minimal(base_size = 12) +
+    theme(text = element_text(colour = "#253333"),
+      plot.title = element_text(face = "bold", hjust = .5),
+      panel.grid = element_blank(), legend.position = "bottom", legend.box = "vertical")
+  ggsave("plots/15_lithuania_survey_priorities.png", map_chart,
+         width = 9, height = 8, dpi = 300, bg = "white")
+  cat("\nSurvey map: grey sample =", nrow(map_known),
+      "; coloured cells =", nrow(map_new), "; no prediction =", nrow(map_missing), "\n")
+})

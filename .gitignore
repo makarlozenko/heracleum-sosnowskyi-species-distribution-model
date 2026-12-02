@@ -11,6 +11,7 @@ Rplots.pdf
 !/data/processed/model_table.csv
 !/data/processed/predictor_columns.txt
 !/data/processed/model_results.rds
+!/data/processed/prediction_grid.rds
 /maps/
 /plots/*
 !/plots/*.png
