@@ -1,20 +1,19 @@
-# Select variables WITHIN meaningful environmental blocks.
-# Use only training rows of the pinned OLD CSV.
+# Selects variables WITHIN meaningful environmental blocks.
+# Uses only training rows of the pinned OLD CSV.
 # No model is trained and no existing model feature list is overwritten.
-# Install once if needed: install.packages("infotheo")
 library(infotheo)
 
-# 1. Read the old data and all 64 original predictors.
+# 1. Reads the old data and all 64 original predictors.
 csv_file <- "data/processed/model_table.csv"
 stopifnot(unname(tools::md5sum(csv_file)) == "27b6b6a6b8e6f98f0eddcd292797d6f8")
 data <- read.csv(csv_file)
 variables <- readLines("data/processed/predictor_columns.txt")
 stopifnot(nrow(data) == 11256, length(variables) == 64)
 
-# Remove the fixed geographic test sample BEFORE any correlation or MI calculation.
+# Removes the fixed geographic test sample BEFORE any correlation or MI calculation.
 # Same fixed geographic test bounds as in Final_analysis.R.
 # One fixed test rectangle in LKS-94 coordinates (metres).
-# Keep these bounds identical to Final_analysis.R.
+# Keeps these bounds identical to Final_analysis.R.
 test_extent <- c(xmin = 450000, xmax = 550000, ymin = 6050000, ymax = 6150000)
 
 assign_sample <- function(data) {
@@ -29,7 +28,7 @@ data <- data[sample == "train", ]
 stopifnot(nrow(data) == 9248, length(test_cell_ids) == 2008,
           !any(data$cell_id %in% test_cell_ids))
 
-# 2. First divide variables by MEANING, without using the target y.
+# 2. First divides variables by MEANING, without using the target y.
 # Temperature and precipitation are separate; height and distances stay separate.
 blocks <- rep(NA_character_, length(variables))
 blocks[grepl("^(tavg_|tmin_|tmax_|bio1_|bio4_|bio8_)", variables)] <- "Temperature"
@@ -52,7 +51,7 @@ for (block in c("Temperature", "Precipitation", "Elevation", "Land cover", "Dist
   block_variables <- variables[blocks == block]
 
   # CORINE is categorical: its numeric class codes have no meaningful order.
-  # Keep it as its own group instead of correlating the codes with other columns.
+  # Keeps it as its own group instead of correlating the codes with other columns.
   if ("land_cover_clc" %in% block_variables) {
     group_number <- group_number + 1
     selection$Group[selection$Variable == "land_cover_clc"] <- group_number
@@ -90,7 +89,7 @@ for (i in seq_along(variables)) {
   selection$MI[i] <- mutinformation(bins, data$y, method = "emp")
 }
 
-# 5. Keep the highest-MI variable from each correlation group.
+# 5. Keeps the highest-MI variable from each correlation group.
 # A singleton is kept automatically. MI ties keep the first variable.
 for (group in sort(unique(selection$Group))) {
   rows <- which(selection$Group == group)
@@ -101,7 +100,7 @@ selected_features_semantic <- selection$Variable[selection$Selected]
 final_features <- selected_features_semantic
 groups <- split(selection$Variable, selection$Group)
 
-# 6. Check and show the result. No spreadsheets or reports are created.
+# 6. Checks and shows the result.
 stopifnot(!anyNA(selection$Group), length(unique(selection$Variable)) == 64,
           length(selected_features_semantic) == length(groups))
 print(selection[order(selection$Group), ], row.names = FALSE, digits = 4)
@@ -112,7 +111,7 @@ print(table(selection$Block[selection$Selected]))
 cat("\nSelected variables:\n")
 print(selected_features_semantic)
 
-# 7. Draw the selection scheme from these actual groups and MI winners.
+# 7. Draws the selection scheme from these actual groups and MI winners.
 dir.create("plots", showWarnings = FALSE)
 png("plots/10_feature_selection.png", width = 2700, height = 2100, res = 300)
 par(mar = c(0, 0, 0, 0), family = "sans", fg = "#253333")
