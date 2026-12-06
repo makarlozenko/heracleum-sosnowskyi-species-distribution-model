@@ -1,5 +1,5 @@
 #Builds the 1 km modelling tables and the maps from the files in "data"
-# Protect the pinned historical model table from accidental replacement.
+# Protects the pinned historical model table from accidental replacement.
 if (file.exists("data/processed/model_table.csv")) {
   stop("The project uses the pinned old CSV. Do not rebuild or overwrite it.")
 }
@@ -74,7 +74,7 @@ inva$original_valid <- st_is_valid(inva)
 inva$original_valid[inva$unreadable_geometry] <- NA
 inva$presence_status <- inva$status %in% c("INITIAL", "INCREASED", "STABLE", "DECREASED")
 
-#Repair readable geometries, keep polygons inside Lithuania
+#Repairs readable geometries, keep polygons inside Lithuania
 inva_readable <- st_make_valid(inva[!inva$unreadable_geometry, ])
 inva_readable <- st_collection_extract(inva_readable, "POLYGON", warn = FALSE)
 inva_readable <- inva_readable[lengths(st_intersects(inva_readable, boundary)) > 0, ]
@@ -265,7 +265,7 @@ save_map <- function(p, file, width = 9, height = 6.6) {
   ggsave(file.path("maps", paste0(file, ".pdf")), p, width = width, height = height, device = cairo_pdf, bg = paper)
 }
 
-# Keep the original occurrence-map design; remove only GBIF and its mentions.
+# Keeps the original occurrence-map design
 occurrence_map <- map_base(
   "Sosnowsky's hogweed in Lithuania",
   "INVA polygon representatives",
