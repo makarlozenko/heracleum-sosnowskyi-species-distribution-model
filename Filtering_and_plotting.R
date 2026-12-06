@@ -265,26 +265,16 @@ save_map <- function(p, file, width = 9, height = 6.6) {
   ggsave(file.path("maps", paste0(file, ".pdf")), p, width = width, height = height, device = cairo_pdf, bg = paper)
 }
 
-# Occurrences used in the paper: INVA only. GBIF stays archived above and is
-# not included in this figure, modelling labels, model fitting or evaluation.
-occurrence_map <- ggplot() +
-  geom_sf(data = boundary, fill = "#FAFAFA", colour = "#253333", linewidth = 0.3) +
-  geom_sf(data = presence_points, aes(colour = "INVA polygon representatives"),
-          size = 0.55, alpha = 0.5) +
-  scale_colour_manual(NULL, values = c("INVA polygon representatives" = "#BE6945")) +
-  scale_x_continuous(labels = function(x) format(x / 1000, trim = TRUE)) +
-  scale_y_continuous(labels = function(y) format(y / 1000, trim = TRUE)) +
-  map_coord() +
-  labs(title = "Recorded locations of Sosnowsky's hogweed",
-       x = "Easting (km, LKS-94)", y = "Northing (km, LKS-94)") +
-  theme_minimal(base_size = 12) +
-  theme(text = element_text(colour = "#253333"),
-        plot.title = element_text(face = "bold", hjust = 0.5),
-        panel.grid.major = element_line(colour = "#EEEEEE", linewidth = 0.2),
-        panel.grid.minor = element_blank(), legend.position = "bottom")
+# Keep the original occurrence-map design; remove only GBIF and its mentions.
+occurrence_map <- map_base(
+  "Sosnowsky's hogweed in Lithuania",
+  "INVA polygon representatives",
+  "Sources: VSTT / INVA; GADM 4.1.") +
+  geom_sf(data = presence_points, aes(colour = "INVA"), size = 0.55, alpha = 0.5) +
+  outline() + scale_colour_manual(NULL, values = c(INVA = "#BE6945")) + map_coord()
 dir.create("plots", showWarnings = FALSE)
 ggsave("plots/00_inva_occurrences.png", occurrence_map,
-       width = 9, height = 6.6, dpi = 300, bg = "white")
+       width = 9, height = 6.6, dpi = 220, bg = paper)
 
 #Climate and elevation
 grid_map <- function(column, title, subtitle, unit, palette = "viridis") {

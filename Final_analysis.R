@@ -855,8 +855,8 @@ local({
     geom_tile(data = map_missing_both,
       aes(x_m/1000, y_m/1000, colour = "No prediction"),
       fill = "#F2F2F2", width = 1, height = 1, linewidth = .01) +
-    geom_raster(data = map_continuous, aes(x_m/1000, y_m/1000, fill = Suitability),
-                interpolate = FALSE) +
+    geom_tile(data = map_continuous, aes(x_m/1000, y_m/1000, fill = Suitability),
+              width = 1, height = 1) +
     geom_tile(data = map_known,
       aes(x_m/1000, y_m/1000, colour = "Model sample"),
       fill = "#9DA7A7", width = 1, height = 1, linewidth = .01) +
@@ -871,7 +871,7 @@ local({
     facet_wrap(~Panel, nrow = 1) + coord_equal(expand = FALSE) +
     labs(title = "MaxEnt suitability across Lithuania",
          x = "Easting (km, LKS-94)", y = "Northing (km, LKS-94)") + map_theme
-  # PDF keeps labels vector-sharp; the map preserves its original 1 km pixels.
+  # Preserve the original tiles, colours and masks; change only typography/export.
   # Larger text is designed for two maps across one page's text width.
   map_chart <- map_chart + theme(
     plot.title = element_text(size = 15),
