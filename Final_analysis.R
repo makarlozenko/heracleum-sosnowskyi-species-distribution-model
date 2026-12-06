@@ -855,8 +855,8 @@ local({
     geom_tile(data = map_missing_both,
       aes(x_m/1000, y_m/1000, colour = "No prediction"),
       fill = "#F2F2F2", width = 1, height = 1, linewidth = .01) +
-    geom_tile(data = map_continuous, aes(x_m/1000, y_m/1000, fill = Suitability),
-              width = 1, height = 1) +
+    geom_raster(data = map_continuous, aes(x_m/1000, y_m/1000, fill = Suitability),
+                interpolate = FALSE) +
     geom_tile(data = map_known,
       aes(x_m/1000, y_m/1000, colour = "Model sample"),
       fill = "#9DA7A7", width = 1, height = 1, linewidth = .01) +
@@ -871,8 +871,17 @@ local({
     facet_wrap(~Panel, nrow = 1) + coord_equal(expand = FALSE) +
     labs(title = "MaxEnt suitability across Lithuania",
          x = "Easting (km, LKS-94)", y = "Northing (km, LKS-94)") + map_theme
+  # PDF keeps labels vector-sharp; the map preserves its original 1 km pixels.
+  # Larger text is designed for two maps across one page's text width.
+  map_chart <- map_chart + theme(
+    plot.title = element_text(size = 15),
+    strip.text = element_text(size = 12),
+    axis.title = element_text(size = 11), axis.text = element_text(size = 10),
+    legend.title = element_text(size = 11), legend.text = element_text(size = 10))
   ggsave("plots/15_lithuania_survey_priorities.png", map_chart,
-         width = 16, height = 8, dpi = 300, bg = "white")
+         width = 9, height = 5.3, dpi = 600, bg = "white")
+  ggsave("plots/15_lithuania_survey_priorities.pdf", map_chart,
+         device = grDevices::cairo_pdf, width = 9, height = 5.3, bg = "white")
 
   # SECOND WIDE FIGURE: two cutoffs applied to the SAME unused-cell scores.
   # Reuse the old validation-selected cutoff; never retune it on all-data labels.

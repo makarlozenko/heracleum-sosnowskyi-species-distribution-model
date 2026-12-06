@@ -15,5 +15,6 @@ Rplots.pdf
 /maps/
 /plots/*
 !/plots/*.png
+!/plots/15_lithuania_survey_priorities.pdf
 .DS_Store
 /.R-library/
