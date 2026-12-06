@@ -12,12 +12,12 @@ library(maxnet)
 library(xgboost)
 
 # 1. DATA, THREE PREDICTOR SETS AND ONE SHARED SPLIT
-# Read the same OLD dataset and define the three predictor sets for every model.
+# Reads the same OLD dataset and defines the three predictor sets for every model.
 csv_file <- "data/processed/model_table.csv"
 stopifnot(unname(tools::md5sum(csv_file)) == "27b6b6a6b8e6f98f0eddcd292797d6f8")
 data <- read.csv(csv_file)
 # One fixed test rectangle in LKS-94 coordinates (metres).
-# Change these four bounds here to use another area for every model.
+# Changes these four bounds here to use another area for every model.
 test_extent <- c(xmin = 450000, xmax = 550000, ymin = 6050000, ymax = 6150000)
 
 assign_sample <- function(data) {
@@ -119,7 +119,7 @@ model_scores <- function(y, probability, threshold) {
     TP = tp, FP = fp, FN = fn, TN = tn)
 }
 
-# Choose a cutoff using VALIDATION labels only. The test sample is not an argument.
+# Chooses a cutoff using VALIDATION labels only. The test sample is not an argument.
 choose_threshold <- function(y, probability) {
   candidates <- sort(unique(c(0, 0.5, 1, probability)))
   grid <- data.frame(Threshold = candidates, TSS = NA_real_)
@@ -159,7 +159,7 @@ evaluate_model <- function(y, p, name, file_prefix, test_data, features,
 }
 
 # 3. ORDINARY LOGISTIC REGRESSION
-# Scale on fitting rows for validation, then on all train for final prediction.
+# Scales on fitting rows for validation, then on all train for final prediction.
 fit_logistic <- function(training, testing, features) {
   # Logistic uses CORINE class 211 as reference; other models keep their own order.
   if ("land_cover_clc" %in% features) {
@@ -234,7 +234,7 @@ run_forest <- function(features, name, file_prefix) {
   cat("\nBest validation parameters:", name, "\n")
   print(best, row.names = FALSE)
 
-  # Refit on all train; evaluate both thresholds using the same test scores.
+  # Refits on all train; evaluates both thresholds using the same test scores.
   model <- fit_forest(seq_len(nrow(train)), features, best)
   p <- predict(model, test[features], type = "prob")[, "presence"]
   scores <- evaluate_model(test$y, p, paste("Random Forest:", name), file_prefix, test, features = features,
@@ -267,7 +267,7 @@ fit_maxent <- function(rows, features, parameters) {
   x <- rbind(x, additions)
   y <- c(y, rep(0, nrow(additions)))
 
-  # Keep the usual feature names, so maxnet can predict correctly.
+  # Keeps the usual feature names, so maxnet can predict correctly.
   hinge <- function(x) {
     basis <- maxnet::hinge(x, nknots = parameters$knots)
     # The full-range hinge occurs twice. Keep one identical column.
@@ -331,7 +331,7 @@ run_maxent <- function(features, name, file_prefix) {
   print(best, row.names = FALSE)
   if (any(!is.na(grid$error))) print(grid[!is.na(grid$error), ], row.names = FALSE)
 
-  # Refit on all train; evaluate both thresholds using the same test scores.
+  # Refits on all train; evaluate both thresholds using the same test scores.
   model <- fit_maxent(seq_len(nrow(train)), features, best)
   p <- as.numeric(predict(model, test[features], type = "logistic", clamp = TRUE))
   scores <- evaluate_model(test$y, p, paste("MaxEnt:", name), file_prefix, test, features = features,
@@ -350,10 +350,8 @@ if (train_models) {
   }
 }
 
-# 6. RUTA'S XGBOOST: ORIGINAL GRID AND FITTING FUNCTION
-# Copied from Ruta's commit d7a0d2d; the separate source is no longer needed.
-# Same grid, balanced sampling, learning rate and early stopping as her model.
-# Our installed xgboost 1.7 uses 'watchlist'; set.seed controls R sampling.
+# 6. XGBOOST
+# grid, balanced sampling, learning rate and early stopping
 parameter_grid <- expand.grid(
   max_depth = c(2, 4), min_child_weight = c(1, 5), gamma = c(0, 1),
   subsample = c(0.7, 0.9), colsample_bytree = 0.8)
@@ -406,7 +404,7 @@ if (train_models) {
       if (is.null(log)) log <- attr(model, "evaluation_log")
       stopifnot(!is.null(log), "validation_auc" %in% names(log))
       best_round <- which.max(log$validation_auc)
-      # Predict with the best iteration, not the extra patience iterations.
+      # Predicts with the best iteration, not the extra patience iterations.
       p <- as.numeric(predict(model, validation$x,
                               iterationrange = c(1, best_round+1)))
       measured_auc <- as.numeric(auc(roc(validation$y, p,
@@ -419,15 +417,15 @@ if (train_models) {
       evaluation_logs[[i]] <- log
     }
 
-    # Same tie rule as Ruta: shallower trees, larger child weight, larger gamma.
+    # shallower trees, larger child weight, larger gamma.
     search <- search[order(-search$validation_auc, search$max_depth,
                            -search$min_child_weight, -search$gamma), ]
     best <- search[1, ]
     cat("\nBest validation parameters: XGBoost", set, "features\n")
     print(best, row.names = FALSE)
 
-    # 3. Refit Ruta's model on all train at the selected number of rounds.
-    # Her fitting function keeps every presence and samples equal background counts.
+    # 3. Refits model on all train at the selected number of rounds.
+    # fitting function keeps every presence and samples equal background counts.
     parameters <- best[names(parameter_grid)]
     model <- fit_xgboost(x_train, train$y, parameters, nrounds = best$nrounds)
     p <- as.numeric(predict(model, x_test))
@@ -733,7 +731,7 @@ for (algorithm in c("Random Forest", "XGBoost")) {
     saveRDS(saved_results, "data/processed/model_results.rds")
   }
 
-  # Show the top 12, preserving the complete table in the existing RDS cache.
+  # Shows the top 12, preserving the complete table in the existing RDS cache.
   importance <- entry$importance$values
   importance <- head(importance[order(-importance$Importance), ], 12)
   importance$Label <- gsub("_", " ", importance$Feature, fixed = TRUE)
@@ -764,7 +762,7 @@ local({
   stopifnot(identical(map_features, map_reference$features))
 
   # Compact copy of the EXISTING national grid: coordinates and inputs, no labels.
-  # Never download fresh observations or append rows to the old model table.
+  # Never downloads fresh observations or appends rows to the old model table.
   map_grid_file <- "data/processed/prediction_grid.rds"
   map_grid <- readRDS(map_grid_file)
   map_match <- match(map_training$cell_id, map_grid$cell_id)
@@ -884,7 +882,7 @@ local({
          device = grDevices::cairo_pdf, width = 9, height = 5.3, bg = "white")
 
   # SECOND WIDE FIGURE: two cutoffs applied to the SAME unused-cell scores.
-  # Reuse the old validation-selected cutoff; never retune it on all-data labels.
+  # Reuses the old validation-selected cutoff; never retune it on all-data labels.
   map_cutoffs <- c(0.5, map_reference$selected_threshold)
   map_labels <- c("Stricter: t = 0.500",
     paste0("More sensitive: t = ", sprintf("%.3f", map_cutoffs[2])))
